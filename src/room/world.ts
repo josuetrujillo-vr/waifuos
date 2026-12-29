@@ -1,10 +1,11 @@
 import * as THREE from 'three';
 import type { ObjectId } from '../content/room';
 import { createCat } from './cat';
-import { KEYBOARD, SCREEN } from './layout';
+import { CORNER_PORTRAIT, KEYBOARD, SCREEN } from './layout';
+import { merge } from './geo';
 import { outline, rainGlass, toon } from './materials';
 import { createNami, type NamiModel } from './nami';
-import { cityTexture, contactShadows, furnitureGeo, interactive, LAMP_HEAD, shellGeo, WIN_B, WIN_L } from './scenery';
+import { cityTexture, contactShadows, furnitureGeo, interactive, LAMP_HEAD, pouf, poufShadow, shellGeo, WIN_B, WIN_L } from './scenery';
 
 export interface World {
   scene: THREE.Scene;
@@ -15,6 +16,8 @@ export interface World {
   respond: (id: ObjectId | null, t: number) => void;
   update: (t: number, dt: number) => void;
   shadows: (on: boolean) => void;
+  /** En vertical, el puf y el gato pasan al primer plano para que se vean. */
+  arrange: (portrait: boolean) => void;
   dispose: () => void;
 }
 
@@ -37,10 +40,18 @@ export function createWorld(map: THREE.Texture, model: NamiModel): World {
   fm.castShadow = fm.receiveShadow = true;
   shell.name = 'shell';
   fm.name = 'furniture';
-  scene.add(shell, fm, new THREE.Mesh(furniture, keep(outline('#2b1b3a', 0.0024))));
+  const edge = keep(outline('#2b1b3a', 0.0024));
+  scene.add(shell, fm, new THREE.Mesh(furniture, edge));
 
   const blobMat = keep(new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1 }));
   scene.add(new THREE.Mesh(keep(contactShadows()), blobMat));
+
+  // Rincón del gato, aparte porque cambia de sitio según el encuadre.
+  const corner = new THREE.Group();
+  const poufGeo = keep(merge(pouf()));
+  const pm = new THREE.Mesh(poufGeo, hard);
+  pm.castShadow = pm.receiveShadow = true;
+  corner.add(pm, new THREE.Mesh(poufGeo, edge), new THREE.Mesh(keep(poufShadow()), blobMat));
 
   // Objetos que responden al foco.
   const lines = new Map<ObjectId, ReturnType<typeof outline>>();
@@ -115,7 +126,8 @@ export function createWorld(map: THREE.Texture, model: NamiModel): World {
 
   const nami = keep(createNami(model));
   const cat = keep(createCat());
-  scene.add(nami.group, cat.group);
+  corner.add(cat.group);
+  scene.add(nami.group, corner);
   lines.set('nami', nami.outline);
   lines.set('cat', cat.outline);
 
@@ -159,6 +171,10 @@ export function createWorld(map: THREE.Texture, model: NamiModel): World {
     },
     shadows(on) {
       lamp.castShadow = on;
+    },
+    arrange(portrait) {
+      if (portrait) corner.position.set(...CORNER_PORTRAIT);
+      else corner.position.set(0, 0, 0);
     },
     dispose() {
       trash.forEach((x) => x.dispose());

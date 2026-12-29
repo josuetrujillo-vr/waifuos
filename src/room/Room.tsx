@@ -6,7 +6,7 @@ import { clamp } from '../lib/geometry';
 import { prefersReduced, usePageVisible } from '../lib/hooks';
 import { useSettings, useStage } from '../lib/store';
 import { poseDesktopLayer, T_TOTAL } from '../lib/transition';
-import { layerAt, orbitPose, projectScreen, travel, type CamPose } from './camera';
+import { isPortrait, layerAt, orbitPose, projectScreen, travel, type CamPose } from './camera';
 import { DRAG_PX, ORBIT } from './layout';
 import { loadNami, type Clip, type NamiModel } from './nami';
 import { createPicker } from './picking';
@@ -154,6 +154,9 @@ function Scene({ onSlow, tier, model }: { onSlow: () => void; tier: Tier; model:
     r.t += reduced ? dt * 0.25 : dt;
     const aspect = size.width / size.height;
     if (cam.aspect !== aspect) cam.aspect = aspect;
+    const portrait = isPortrait(aspect);
+    world.arrange(portrait);
+    picker.arrange(portrait);
 
     // Presentación de la primera visita: Nami mira, sonríe y señala el monitor.
     if (phase === 'room') {

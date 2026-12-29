@@ -303,7 +303,7 @@ function rug(): THREE.BufferGeometry[] {
   return out;
 }
 
-function pouf(): THREE.BufferGeometry[] {
+export function pouf(): THREE.BufferGeometry[] {
   const at: V3 = [-1.32, 0, -1.28];
   const segs = 10;
   const out: THREE.BufferGeometry[] = [ball(0.27, '#7fb8b0', { at: [at[0], 0.2, at[2]], scale: [1, 0.74, 1] }, 22)];
@@ -451,12 +451,14 @@ export function interactive(): Record<Exclude<ObjectId, 'nami' | 'cat'>, { geo: 
 }
 
 export const shellGeo = () => merge([...shell(), ...rug()]);
-export const furnitureGeo = () => merge([...windows(), ...desk(), ...deskProps(), ...lamp(), ...shelf(), ...chair(), ...pouf(), ...floorThings()]);
+export const furnitureGeo = () => merge([...windows(), ...desk(), ...deskProps(), ...lamp(), ...shelf(), ...chair(), ...floorThings()]);
 
 /** Sombras de contacto suaves, en una sola malla con alfa por vértice. */
-export function contactShadows(): THREE.BufferGeometry {
-  const blobs: [V3, number, number, number, number][] = [
-    [[0.5, 0.021, -0.7], 0.42, 0.42, 0.5, 0], [[-0.67, 0.004, -1.32], 0.36, 0.52, 0.55, 0], [[0.86, 0.004, -1.38], 0.14, 0.5, 0.4, 0], [[-1.32, 0.004, -1.26], 0.36, 0.36, 0.55, 0],
+type Blob = [V3, number, number, number, number];
+export const poufShadow = () => contactShadows([[[-1.32, 0.022, -1.26], 0.36, 0.36, 0.55, 0]]);
+export function contactShadows(only?: Blob[]): THREE.BufferGeometry {
+  const blobs: Blob[] = only ?? [
+    [[0.5, 0.021, -0.7], 0.42, 0.42, 0.5, 0], [[-0.67, 0.004, -1.32], 0.36, 0.52, 0.55, 0], [[0.86, 0.004, -1.38], 0.14, 0.5, 0.4, 0],
     [[1.78, 0.004, -1.72], 0.56, 0.36, 0.55, 0], [[1.12, 0.004, -1.7], 0.22, 0.22, 0.45, 0], [[2.02, 0.004, -0.84], 0.27, 0.27, 0.5, 0],
     [[-0.66, 0.7515, -1.27], 0.22, 0.17, 0.4, 0.3], [[-0.18, 0.7515, -1.63], 0.2, 0.15, 0.35, 0], [[0.62, 0.7515, -1.59], 0.16, 0.16, 0.45, 0], [[0.3, 0.7515, -1.5], 0.065, 0.065, 0.4, 0],
     [[-0.17, 0.7515, -1.17], 0.14, 0.18, 0.35, -0.16], [[-0.4, 0.7515, -1.06], 0.065, 0.11, 0.35, 0.35], [[-0.82, 0.7515, -1.66], 0.11, 0.11, 0.4, 0], [[0.8, 0.7515, -1.16], 0.14, 0.08, 0.35, 0.25], [[-0.88, 0.7515, -1.1], 0.06, 0.06, 0.4, 0],

@@ -10,7 +10,7 @@ import { rainGlass, toon } from '../../src/room/materials';
 import { renderTrack } from './music';
 
 /* Taller: renderiza la misma escena con tiempo fijo para generar póster, fondos y retratos. */
-export interface Frame { w: number; h: number; t: number; shot?: Partial<Shot> | 'landscape' | 'portrait'; clip?: Clip; face?: keyof typeof FACES | Expression | null; only?: 'nami' | 'wallpaper'; roll?: number; blink?: number | null; settle?: number; alpha?: boolean; hideScreen?: boolean }
+export interface Frame { w: number; h: number; t: number; shot?: Partial<Shot> | 'landscape' | 'portrait'; clip?: Clip; face?: keyof typeof FACES | Expression | null; only?: 'nami' | 'wallpaper'; roll?: number; blink?: number | null; settle?: number; alpha?: boolean; hideScreen?: boolean; portrait?: boolean }
 
 const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
 renderer.shadowMap.enabled = true;
@@ -51,6 +51,7 @@ function render(f: Frame) {
   renderer.setSize(f.w, f.h);
   const base = f.shot === 'portrait' ? PORTRAIT : LANDSCAPE;
   const s: Shot = { ...base, ...(typeof f.shot === 'object' ? f.shot : {}) };
+  world.arrange(f.shot === 'portrait' || !!f.portrait);
   cam.position.set(...s.pos);
   cam.lookAt(...s.target);
   cam.fov = s.fov;

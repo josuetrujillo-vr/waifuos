@@ -121,6 +121,8 @@ const glyphs = {
   apps: 'M4 4h4v4H4zM12 4h4v4h-4zM4 12h4v4H4zM12 12h4v4h-4z',
   list: 'M4 5h12M4 10h12M4 15h12',
   view: 'M10 4a6 6 0 1 1-5.600 3.800M4 3.500V8h4.500',
+  plus: 'M10 4v12M4 10h12',
+  minus: 'M4 10h12',
   lines: 'M5 3.500h10v13H5zM7.500 7h5M7.500 10h5M7.500 13h3',
 } as const;
 export type GlyphName = keyof typeof glyphs;

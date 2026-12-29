@@ -4,7 +4,7 @@ import { profile } from '../../content/profile';
 import { enterDesktop, openApp } from '../../lib/actions';
 import { ambientVisible, disposeAmbient, syncAudio } from '../../lib/audio';
 import { useRouteSync } from '../../lib/history';
-import { useDismiss, useMobile, usePageVisible, useReducedMotion } from '../../lib/hooks';
+import { useDismiss, useMobile, usePageVisible, useReducedMotion, useTouch } from '../../lib/hooks';
 import { quickHref, withBase } from '../../lib/paths';
 import { useL, useLang, useSettings, useStage, useT, useUi } from '../../lib/store';
 import { clearDesktopLayer, LAYER_ID, T_TOTAL } from '../../lib/transition';
@@ -161,6 +161,7 @@ function RoomUi() {
   const t = useT();
   const l = useL();
   const mobile = useMobile();
+  const touch = useTouch();
   const visited = useSettings((s) => s.visited);
   const ambient = useSettings((s) => s.ambient);
   const [firstVisit] = useState(!visited);
@@ -169,6 +170,8 @@ function RoomUi() {
   const active = useStage((s) => s.active);
   const activeAt = useStage((s) => s.activeAt);
   const hover = useStage((s) => s.hover);
+  const edge = useStage((s) => s.zoomEdge);
+  const zoomBy = useStage((s) => s.zoomBy);
   const settingsOpen = useUi((s) => s.settingsOpen);
   const [menuFor, setMenuFor] = useState(0);
   const menu = active === 'nami' && activeAt !== menuFor;
@@ -182,13 +185,17 @@ function RoomUi() {
       {ask && !menu && (
         <div className="ask" role="region" aria-label={t('namiMenuTitle')}>
           <p>{t('askMonitor')}</p>
-          {firstVisit && <small>{t('dragHint')}</small>}
+          {firstVisit && <small>{t(touch ? 'dragHintTouch' : 'dragHint')}</small>}
           <div className="row">
             <button type="button" className="btn" onClick={() => activateObject('monitor')}>{t('enterMonitor')}</button>
             <button type="button" className="btn btn-quiet" onClick={() => { setAsk(false); useSettings.getState().set({ visited: true }); document.getElementById('objects-button')?.focus(); }}>{t('gotIt')}</button>
           </div>
         </div>
       )}
+      <div className="room-zoom" role="group" aria-label={t('zoom')}>
+        <button type="button" className="btn btn-dark" aria-label={t('zoomIn')} aria-disabled={edge === 'max'} onClick={() => zoomBy(1)}><Glyph name="plus" size={20} /></button>
+        <button type="button" className="btn btn-dark" aria-label={t('zoomOut')} aria-disabled={edge === 'min'} onClick={() => zoomBy(-1)}><Glyph name="minus" size={20} /></button>
+      </div>
       <div className="room-tools">
         <button id="objects-button" type="button" className="btn btn-dark" aria-expanded={list} aria-controls="objects-panel" onClick={() => setList((v) => !v)}><Glyph name="list" size={18} />{list ? t('hideObjects') : t('objectsShort')}</button>
         <button type="button" className="btn btn-dark" aria-label={t('resetView')} onClick={() => useStage.getState().resetView()}><Glyph name="view" size={18} />{!mobile && t('resetView')}</button>

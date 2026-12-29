@@ -6,7 +6,8 @@ import { clamp } from '../lib/geometry';
 import { prefersReduced, usePageVisible } from '../lib/hooks';
 import { useSettings, useStage } from '../lib/store';
 import { poseDesktopLayer, T_TOTAL } from '../lib/transition';
-import { isPortrait, layerAt, orbitPose, projectScreen, travel, type CamPose } from './camera';
+import { fullView, panBy, ZOOM_STEP, zoomAt, zoomEdge, type View } from '../lib/zoom';
+import { applyView, framed, isPortrait, layerAt, orbitPose, projectScreen, travel, type CamPose } from './camera';
 import { DRAG_PX, ORBIT } from './layout';
 import { loadNami, type Clip, type NamiModel } from './nami';
 import { createPicker } from './picking';
@@ -29,6 +30,9 @@ function Scene({ onSlow, tier, model }: { onSlow: () => void; tier: Tier; model:
     el: 0,
     taz: 0,
     tel: 0,
+    /** Zoom visible y zoom pedido. */
+    view: { ...fullView },
+    goal: fullView as View,
     /** Avance de la transición, 0 a T_TOTAL. */
     ms: 0,
     frames: 0,
@@ -66,7 +70,11 @@ function Scene({ onSlow, tier, model }: { onSlow: () => void; tier: Tier; model:
             r.nami = r.t + 2.6;
           }
         }
-        if (s.resetTick !== p.resetTick) r.taz = r.tel = 0;
+        if (s.resetTick !== p.resetTick) {
+          r.taz = r.tel = 0;
+          r.goal = fullView;
+        }
+        if (s.zoomCmd !== p.zoomCmd) r.goal = zoomAt(r.goal, s.zoomCmd.dir > 0 ? ZOOM_STEP : 1 / ZOOM_STEP);
         if (s.phase !== p.phase) {
           if (s.phase === 'focusingMonitor') {
             world.highlight(null);
@@ -86,31 +94,69 @@ function Scene({ onSlow, tier, model }: { onSlow: () => void; tier: Tier; model:
     [world, screen],
   );
 
-  // Arrastrar para mirar; un clic es cualquier gesto de menos de 6 px.
+  // Arrastrar para mirar, pellizcar o usar la rueda para acercar; un clic es un gesto de menos de 6 px.
   useEffect(() => {
     const el = gl.domElement;
-    let down: { x: number; y: number; az: number; el: number; moved: boolean; id: number } | null = null;
-    const ndc = (e: PointerEvent) => {
+    let down: { x: number; y: number; moved: boolean; id: number } | null = null;
+    let second: { x: number; y: number; id: number } | null = null;
+    const ndc = (e: { clientX: number; clientY: number }) => {
       const b = el.getBoundingClientRect();
       return [((e.clientX - b.left) / b.width) * 2 - 1, 1 - ((e.clientY - b.top) / b.height) * 2] as const;
     };
     const inRoom = () => useStage.getState().phase === 'room';
     const onDown = (e: PointerEvent) => {
-      if (!inRoom() || e.button !== 0 || down) return;
-      down = { x: e.clientX, y: e.clientY, az: st.current.taz, el: st.current.tel, moved: false, id: e.pointerId };
+      if (!inRoom() || e.button !== 0 || second) return;
+      if (down) {
+        if (e.pointerType !== 'touch') return;
+        second = { x: e.clientX, y: e.clientY, id: e.pointerId };
+        down.moved = true;
+        useStage.getState().setHover(null);
+      } else down = { x: e.clientX, y: e.clientY, moved: false, id: e.pointerId };
       el.setPointerCapture(e.pointerId);
+    };
+    /** Primero recorre lo ampliado; lo que sobra gira la cámara. */
+    const drag = (dx: number, dy: number) => {
+      const r = st.current;
+      const w = el.clientWidth / 2;
+      const h = el.clientHeight / 2;
+      const { view, restX, restY } = panBy(r.goal, dx / w, -dy / h);
+      r.goal = view;
+      const k = 1.5 / el.clientHeight / view.z;
+      r.taz = clamp(r.taz - restX * w * k, -ORBIT.az, ORBIT.az);
+      r.tel = clamp(r.tel - restY * h * k * 0.7, -ORBIT.el, ORBIT.el);
+    };
+    const pinch = (e: PointerEvent, a: { x: number; y: number }, b: { x: number; y: number }) => {
+      const moved = e.pointerId === down?.id ? a : b;
+      const gap = Math.hypot(a.x - b.x, a.y - b.y);
+      const [mx, my] = [(a.x + b.x) / 2, (a.y + b.y) / 2];
+      moved.x = e.clientX;
+      moved.y = e.clientY;
+      const [nx, ny] = [(a.x + b.x) / 2, (a.y + b.y) / 2];
+      const now = Math.hypot(a.x - b.x, a.y - b.y);
+      st.current.goal = zoomAt(st.current.goal, Math.max(now, 12) / Math.max(gap, 12), ...ndc({ clientX: mx, clientY: my }));
+      drag(nx - mx, ny - my);
+    };
+    const onWheel = (e: WheelEvent) => {
+      if (!inRoom()) return;
+      e.preventDefault();
+      const px = clamp(e.deltaY * (e.deltaMode === 1 ? 32 : 1), -120, 120);
+      st.current.goal = zoomAt(st.current.goal, Math.exp(-px * (e.ctrlKey ? 0.01 : 0.002)), ...ndc(e));
     };
     const onMove = (e: PointerEvent) => {
       if (!inRoom()) return;
+      if (down && second && (e.pointerId === down.id || e.pointerId === second.id)) {
+        pinch(e, down, second);
+        return;
+      }
       if (down && e.pointerId === down.id) {
         const dx = e.clientX - down.x;
         const dy = e.clientY - down.y;
         if (!down.moved && Math.hypot(dx, dy) < DRAG_PX) return;
         down.moved = true;
         useStage.getState().setHover(null);
-        const k = 1.5 / el.clientHeight;
-        st.current.taz = clamp(down.az - dx * k, -ORBIT.az, ORBIT.az);
-        st.current.tel = clamp(down.el + dy * k * 0.7, -ORBIT.el, ORBIT.el);
+        drag(dx, dy);
+        down.x = e.clientX;
+        down.y = e.clientY;
         el.style.cursor = 'grabbing';
         return;
       }
@@ -120,6 +166,13 @@ function Scene({ onSlow, tier, model }: { onSlow: () => void; tier: Tier; model:
       el.style.cursor = id ? 'pointer' : 'grab';
     };
     const onUp = (e: PointerEvent) => {
+      if (second && down && (e.pointerId === down.id || e.pointerId === second.id)) {
+        // Al levantar un dedo, el otro sigue arrastrando desde donde está.
+        const left = e.pointerId === down.id ? second : down;
+        down = { x: left.x, y: left.y, id: left.id, moved: true };
+        second = null;
+        return;
+      }
       if (!down || e.pointerId !== down.id) return;
       const click = !down.moved && e.type === 'pointerup';
       down = null;
@@ -137,12 +190,14 @@ function Scene({ onSlow, tier, model }: { onSlow: () => void; tier: Tier; model:
     el.addEventListener('pointerup', onUp);
     el.addEventListener('pointercancel', onUp);
     el.addEventListener('pointerleave', onLeave);
+    el.addEventListener('wheel', onWheel, { passive: false });
     return () => {
       el.removeEventListener('pointerdown', onDown);
       el.removeEventListener('pointermove', onMove);
       el.removeEventListener('pointerup', onUp);
       el.removeEventListener('pointercancel', onUp);
       el.removeEventListener('pointerleave', onLeave);
+      el.removeEventListener('wheel', onWheel);
     };
   }, [gl, cam, picker]);
 
@@ -176,11 +231,14 @@ function Scene({ onSlow, tier, model }: { onSlow: () => void; tier: Tier; model:
     r.az += (r.taz - r.az) * ease;
     r.el += (r.tel - r.el) * ease;
     orbitPose(aspect, r.az, r.el, r.pose);
+    const near = reduced ? 1 : 1 - Math.exp(-dt * 14);
+    for (const k of ['z', 'x', 'y'] as const) r.view[k] += (r.goal[k] - r.view[k]) * near;
+    useStage.getState().setZoomEdge(zoomEdge(r.goal.z));
 
     const moving = (phase === 'focusingMonitor' || phase === 'returning') && !reduced;
     if (moving) {
       r.ms = clamp(r.ms + (phase === 'focusingMonitor' ? 1 : -1) * Math.min(delta, 0.1) * 1000, 0, T_TOTAL);
-      travel(cam, r.pose, world.screen, r.ms);
+      travel(cam, r.pose, world.screen, r.ms, r.view, size.width, size.height);
       const { opacity, grow } = layerAt(r.ms);
       poseDesktopLayer(projectScreen(cam, world.screen, size.width, size.height), grow, opacity);
     } else {
@@ -188,6 +246,7 @@ function Scene({ onSlow, tier, model }: { onSlow: () => void; tier: Tier; model:
       cam.quaternion.copy(r.pose.quat);
       cam.fov = r.pose.fov;
       cam.near = 0.1;
+      applyView(cam, framed(aspect, r.view), size.width, size.height);
       cam.updateProjectionMatrix();
       cam.updateMatrixWorld(true);
     }

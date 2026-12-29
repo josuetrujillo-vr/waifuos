@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { clamp, fitDistance, lerp, smooth, type Rect } from '../lib/geometry';
 import { T_PREPARE, T_TOTAL, T_TRAVEL } from '../lib/transition';
+import type { View } from '../lib/zoom';
 import { LANDSCAPE, ORBIT, PORTRAIT, POSTER_ASPECT, ROOM, SCREEN, type Shot } from './layout';
 
 const up = new THREE.Vector3(0, 1, 0);
@@ -11,11 +12,14 @@ const t3 = new THREE.Vector3();
 export const isPortrait = (aspect: number) => aspect < 0.8;
 export const shotFor = (aspect: number): Shot => (isPortrait(aspect) ? PORTRAIT : LANDSCAPE);
 
-/** Imita object-fit: cover para coincidir con el póster en pantallas más anchas que 16:10. */
-export function fovFor(shot: Shot, aspect: number): number {
-  if (aspect <= POSTER_ASPECT) return shot.fov;
-  const half = Math.tan((shot.fov * Math.PI) / 360) * (POSTER_ASPECT / aspect);
-  return (Math.atan(half) * 360) / Math.PI;
+/**
+ * Recorte de base en pantallas más anchas que 16:10, igual que el póster con object-fit: cover.
+ * Se corta por arriba, no por abajo, para no perder al gato.
+ */
+export function framed(aspect: number, v: View): View {
+  const z = Math.max(1, aspect / POSTER_ASPECT);
+  const m = 1 - 1 / z;
+  return { z: z * v.z, x: v.x / z, y: m - 2 * Math.min(m, 0.26) + v.y / z };
 }
 
 export interface CamPose { pos: THREE.Vector3; quat: THREE.Quaternion; fov: number }
@@ -36,7 +40,7 @@ export function orbitPose(aspect: number, az: number, el: number, out: CamPose):
   out.pos.copy(t3).addScaledVector(v, r);
   m.lookAt(out.pos, t3, up);
   out.quat.setFromRotationMatrix(m);
-  out.fov = fovFor(s, aspect);
+  out.fov = s.fov;
   return out;
 }
 
@@ -48,8 +52,17 @@ const qEnd = new THREE.Quaternion();
 const q0 = new THREE.Quaternion();
 const corner = new THREE.Vector3();
 
+/** Recorta el encuadre según el zoom; a tamaño completo lo deja intacto. */
+export function applyView(cam: THREE.PerspectiveCamera, v: View, w: number, h: number) {
+  if (v.z <= 1.0005) {
+    if (cam.view?.enabled) cam.clearViewOffset();
+    return;
+  }
+  cam.setViewOffset(w, h, (w / 2) * (1 + v.x - 1 / v.z), (h / 2) * (1 - v.y - 1 / v.z), w / v.z, h / v.z);
+}
+
 /** ms: 0 = encuadre guardado · T_TRAVEL = de frente al monitor. */
-export function travel(cam: THREE.PerspectiveCamera, from: CamPose, screen: THREE.Object3D, ms: number) {
+export function travel(cam: THREE.PerspectiveCamera, from: CamPose, screen: THREE.Object3D, ms: number, view: View, vw: number, vh: number) {
   const k = smooth((ms - T_PREPARE) / (T_TRAVEL - T_PREPARE));
   screen.updateWorldMatrix(true, false);
   screen.getWorldPosition(center);
@@ -68,6 +81,8 @@ export function travel(cam: THREE.PerspectiveCamera, from: CamPose, screen: THRE
   cam.quaternion.copy(from.quat).slerp(qEnd, smooth(clamp((ms - T_PREPARE) / (T_TRAVEL - T_PREPARE - 60), 0, 1)));
   cam.fov = fov;
   cam.near = lerp(0.1, 0.03, k);
+  const f = framed(cam.aspect, view);
+  applyView(cam, { z: lerp(f.z, 1, k), x: f.x * (1 - k), y: f.y * (1 - k) }, vw, vh);
   cam.updateProjectionMatrix();
   cam.updateMatrixWorld(true);
 }

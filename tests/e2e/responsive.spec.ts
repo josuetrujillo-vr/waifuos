@@ -69,3 +69,25 @@ test('zoom al 200 %', async ({ page }) => {
   await expect(win(page, 'contact')).toBeVisible();
   await noOverflow(page);
 });
+
+for (const [width, height] of [[320, 568], [360, 640], [390, 844], [844, 390], [932, 430]] as const)
+  test(`${width}×${height}: los controles de la habitación no se tapan`, async ({ page }) => {
+    await settings(page, { visited: false });
+    await page.setViewportSize({ width, height });
+    await explore(page);
+    const covered = await page.evaluate(() =>
+      [...document.querySelectorAll('.room-ui button')]
+        .filter((e) => {
+          const b = e.getBoundingClientRect();
+          return !e.contains(document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2));
+        })
+        .map((e) => e.getAttribute('aria-label') || e.textContent),
+    );
+    expect(covered).toEqual([]);
+    const [ask, tools, zoom] = await Promise.all(['.ask', '.room-tools', '.room-zoom'].map((s) => page.locator(s).boundingBox()));
+    const apart = (a: typeof ask, b: typeof ask) => a!.x + a!.width <= b!.x || b!.x + b!.width <= a!.x || a!.y + a!.height <= b!.y || b!.y + b!.height <= a!.y;
+    expect(apart(ask!, tools!)).toBe(true);
+    expect(apart(ask!, zoom!)).toBe(true);
+    expect(apart(tools!, zoom!)).toBe(true);
+    expect(tools!.height).toBeLessThan(60);
+  });

@@ -4,7 +4,7 @@ import { profile } from '../../content/profile';
 import { enterDesktop, openApp } from '../../lib/actions';
 import { ambientVisible, disposeAmbient, syncAudio } from '../../lib/audio';
 import { useRouteSync } from '../../lib/history';
-import { useDismiss, useMobile, usePageVisible, useReducedMotion, useTouch } from '../../lib/hooks';
+import { useDismiss, useMobile, usePageVisible, useReducedMotion, useShort, useTouch } from '../../lib/hooks';
 import { quickHref, withBase } from '../../lib/paths';
 import { useL, useLang, useSettings, useStage, useT, useUi } from '../../lib/store';
 import { clearDesktopLayer, LAYER_ID, T_TOTAL } from '../../lib/transition';
@@ -160,7 +160,7 @@ function NamiMenu({ close }: { close: () => void }) {
 function RoomUi() {
   const t = useT();
   const l = useL();
-  const mobile = useMobile();
+  const compact = [useMobile(), useShort()].some(Boolean);
   const touch = useTouch();
   const visited = useSettings((s) => s.visited);
   const ambient = useSettings((s) => s.ambient);
@@ -198,8 +198,8 @@ function RoomUi() {
       </div>
       <div className="room-tools">
         <button id="objects-button" type="button" className="btn btn-dark" aria-expanded={list} aria-controls="objects-panel" onClick={() => setList((v) => !v)}><Glyph name="list" size={18} />{list ? t('hideObjects') : t('objectsShort')}</button>
-        <button type="button" className="btn btn-dark" aria-label={t('resetView')} onClick={() => useStage.getState().resetView()}><Glyph name="view" size={18} />{!mobile && t('resetView')}</button>
-        <button type="button" className="btn btn-dark" aria-label={t('ambientSound')} aria-pressed={ambient} onClick={() => useSettings.getState().set({ ambient: !ambient })}><Glyph name={ambient ? 'sound' : 'mute'} size={18} />{!mobile && t('ambientSound')}</button>
+        <button type="button" className="btn btn-dark" aria-label={t('resetView')} onClick={() => useStage.getState().resetView()}><Glyph name="view" size={18} />{!compact && t('resetView')}</button>
+        <button type="button" className="btn btn-dark" aria-label={t('ambientSound')} aria-pressed={ambient} onClick={() => useSettings.getState().set({ ambient: !ambient })}><Glyph name={ambient ? 'sound' : 'mute'} size={18} />{!compact && t('ambientSound')}</button>
         <button id="room-settings" type="button" className="btn btn-dark" aria-label={t('settings')} aria-expanded={settingsOpen} onClick={() => useUi.getState().set({ settingsOpen: !settingsOpen })}><Glyph name="gear" size={18} /></button>
       </div>
       {settingsOpen && <Suspense fallback={null}><SettingsPanel trigger="#room-settings" room /></Suspense>}

@@ -14,7 +14,7 @@ export const shotFor = (aspect: number): Shot => (isPortrait(aspect) ? PORTRAIT 
 
 /**
  * Recorte de base en pantallas más anchas que 16:10, igual que el póster con object-fit: cover.
- * Se corta por arriba, no por abajo, para no perder al gato.
+ * Se corta por arriba para no perder al gato; pasado el 26 %, también por abajo para no cortar el monitor.
  */
 export function framed(aspect: number, v: View): View {
   const z = Math.max(1, aspect / POSTER_ASPECT);

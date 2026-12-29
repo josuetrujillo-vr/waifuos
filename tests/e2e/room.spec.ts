@@ -325,6 +325,36 @@ test.describe('en el teléfono', () => {
     await page.getByRole('button', { name: T.resetView }).tap();
     await expect(less).toHaveAttribute('aria-disabled', 'true');
   });
+
+  test('levantar un dedo o cancelar el gesto no activa nada ni bloquea el siguiente', async ({ page }) => {
+    await settings(page, {});
+    await explore(page);
+    await page.waitForTimeout(500);
+    const less = page.getByRole('button', { name: T.zoomOut, exact: true });
+    const cdp = await page.context().newCDPSession(page);
+    const send = (type: 'touchStart' | 'touchMove' | 'touchEnd' | 'touchCancel', ...p: number[][]) =>
+      cdp.send('Input.dispatchTouchEvent', { type, touchPoints: p.map(([x, y, id]) => ({ x: x!, y: y!, id: id! })) });
+    // Los dos dedos están sobre el gato: soltarlos no debe contar como un toque.
+    await send('touchStart', [95, 575, 0]);
+    await send('touchStart', [95, 575, 0], [135, 575, 1]);
+    await send('touchMove', [80, 575, 0], [150, 575, 1]);
+    await send('touchEnd', [80, 575, 0]);
+    await send('touchMove', [110, 560, 0]);
+    await send('touchEnd');
+    await expect(less).toHaveAttribute('aria-disabled', 'false');
+    await page.waitForTimeout(400);
+    await expect(page.locator('.toast')).toHaveCount(0);
+    await phase(page, 'room');
+    await page.getByRole('button', { name: T.resetView }).tap();
+    await send('touchStart', [115, 575, 0]);
+    await send('touchCancel');
+    await page.waitForTimeout(700);
+    await expect(page.locator('.toast')).toHaveCount(0);
+    await pinch(page, 115, 575, 30, 85);
+    await expect(less).toHaveAttribute('aria-disabled', 'false');
+    await page.touchscreen.tap(115, 575);
+    await expect(page.getByText(T.catPurr)).toBeVisible();
+  });
 });
 
 test('la rueda y los botones acercan, y se puede entrar al monitor con zoom', async ({ page }) => {

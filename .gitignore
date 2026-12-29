@@ -1,0 +1,10 @@
+node_modules/
+dist/
+.astro/
+test-results/
+playwright-report/
+.cache/
+*.log
+src/drafts/
+.env*
+__pycache__/

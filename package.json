@@ -1,0 +1,49 @@
+{
+  "name": "portafolio-waifuos",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Portafolio de Josué Trujillo: una habitación 3D conectada a un escritorio web.",
+  "engines": {
+    "node": ">=22.22.0"
+  },
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro build",
+    "preview": "astro preview",
+    "check": "astro check",
+    "lint": "eslint .",
+    "test": "vitest run",
+    "test:e2e": "playwright test",
+    "studio": "node tools/studio/render.mjs",
+    "capturas": "node tools/capturas.mjs",
+    "medir": "node tools/medir.mjs"
+  },
+  "dependencies": {
+    "@astrojs/react": "7.1.0",
+    "@fontsource-variable/inter": "6.0.1",
+    "@fontsource-variable/jetbrains-mono": "6.0.1",
+    "@fontsource-variable/space-grotesk": "6.0.1",
+    "@react-three/fiber": "9.8.2",
+    "astro": "7.4.1",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "three": "0.188.0",
+    "zustand": "5.1.1"
+  },
+  "devDependencies": {
+    "@astrojs/check": "0.9.12",
+    "@playwright/test": "1.66.1",
+    "@types/node": "22.20.8",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "@types/three": "0.188.0",
+    "eslint": "10.17.0",
+    "eslint-plugin-react-hooks": "7.1.1",
+    "jsdom": "31.3.0",
+    "sharp": "0.35.6",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.77.0",
+    "vitest": "5.1.2"
+  }
+}

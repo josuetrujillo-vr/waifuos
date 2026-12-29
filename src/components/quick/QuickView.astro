@@ -1,0 +1,98 @@
+---
+import '../../styles/quick.css';
+import Base from '../Base.astro';
+import { FlowDiagram } from '../Flow';
+import { CatMark } from '../icons';
+import { experience } from '../../content/experience';
+import { profile } from '../../content/profile';
+import { projects } from '../../content/projects';
+import { skillGroups, skills, skillLabel } from '../../content/skills';
+import type { Lang } from '../../content/types';
+import { ui } from '../../content/ui';
+import { cvHref, quickHref, withBase } from '../../lib/paths';
+interface Props { lang: Lang }
+const { lang } = Astro.props;
+const t = ui[lang];
+const other: Lang = lang === 'es' ? 'en' : 'es';
+const words = lang === 'es'
+  ? { skills: 'Habilidades', experience: 'Experiencia', contact: 'Contacto', interactive: 'Modo interactivo', more: 'Cómo está hecho', other: 'English', title: 'Vista rápida', evidence: 'usado en' }
+  : { skills: 'Skills', experience: 'Experience', contact: 'Contact', interactive: 'Interactive mode', more: 'How it’s built', other: 'Español', title: 'Quick view', evidence: 'used in' };
+const list = (k: string) => experience.filter((e) => e.kind === k);
+const { email, github, linkedin } = profile.contact;
+---
+<Base lang={lang} title={`${profile.name} | ${words.title}`} description={`${profile.headline[lang]}. ${profile.bio[lang]}`} path={lang === 'es' ? 'vista-rapida/' : 'en/quick-view/'} alternates={{ es: 'vista-rapida/', en: 'en/quick-view/' }}>
+  <a class="skip" href="#main">{t.skipContent}</a>
+  <div class="page">
+    <header class="top">
+      <a class="home" href={withBase(`?lang=${lang}`)}><CatMark size={24} /> {words.interactive}</a>
+      <a href={quickHref(other)} lang={other} hreflang={other}>{words.other}</a>
+    </header>
+    <main id="main">
+      <h1>{profile.name}</h1>
+      <p class="role">{profile.headline[lang]}</p>
+      <p>{profile.bio[lang]}</p>
+      <p class="muted">{profile.location[lang]} · {profile.languages[lang]}</p>
+      <nav aria-label={t.mainNav} class="toc">
+        <a href="#proyectos">{t.projects}</a><a href="#experiencia">{words.experience}</a><a href="#habilidades">{words.skills}</a><a href="#cv">{t.cv}</a><a href="#contacto">{words.contact}</a>
+      </nav>
+
+      <section id="proyectos" aria-labelledby="h-p">
+        <h2 id="h-p">{t.projects}</h2>
+        {projects.map((p) => (
+          <article id={p.slug}>
+            <h3>{p.title[lang]}</h3>
+            <p class="muted">{[t[`st_${p.status}`], p.context?.[lang], p.period].filter(Boolean).join(' · ')}</p>
+            <p>{p.summary[lang]}</p>
+            <p><b>{t.problem}.</b> {p.problem[lang]}</p>
+            <p><b>{t.contribution}.</b> {p.contribution[lang]}</p>
+            <p><b>{t.result}.</b> {p.result[lang]}</p>
+            <p class="stack">{p.stack.join(', ')}</p>
+            <details>
+              <summary>{words.more}</summary>
+              <p>{p.architecture[lang]}</p>
+              <ul>{p.decisions.map((d) => <li>{d[lang]}</li>)}</ul>
+              {p.limits && <p><b>{t.limits}.</b> {p.limits[lang]}</p>}
+              {p.flow && <FlowDiagram flow={p.flow} lang={lang} id={p.slug} />}
+            </details>
+            {p.links.length > 0 && <p class="links">{p.links.map((k) => <a href={k.url}>{k.label[lang]}</a>)}</p>}
+          </article>
+        ))}
+      </section>
+
+      <section id="experiencia" aria-labelledby="h-e">
+        <h2 id="h-e">{words.experience}</h2>
+        {list('work').map((e) => (
+          <article>
+            <h3>{e.title[lang]}</h3>
+            <p class="muted">{[e.org, e.period?.[lang]].filter(Boolean).join(' · ')}</p>
+            <ul>{e.duties.map((d) => <li>{d[lang]}</li>)}</ul>
+          </article>
+        ))}
+        <h3>{t.education}</h3>
+        <ul>{list('education').map((e) => <li><b>{e.title[lang]}</b>, {e.org}. {e.period?.[lang]}</li>)}</ul>
+        <h3>{t.certifications}</h3>
+        <ul>{list('certification').map((e) => <li><b>{e.title[lang]}</b>, {e.org}. {e.period?.[lang]}</li>)}</ul>
+      </section>
+
+      <section id="habilidades" aria-labelledby="h-s">
+        <h2 id="h-s">{words.skills}</h2>
+        <dl>{skillGroups.map((g) => (<div><dt>{g.label[lang]}</dt><dd>{skills.filter((s) => s.group === g.id).map((s) => skillLabel(s, lang)).join(', ')}</dd></div>))}</dl>
+      </section>
+
+      <section id="cv" aria-labelledby="h-c">
+        <h2 id="h-c">{t.cv}</h2>
+        <p class="links"><a href={cvHref(lang)}>{t.resumeHtml}</a>{profile.resumeFiles[lang] && <a href={withBase(profile.resumeFiles[lang]!)} download>{t.download}</a>}</p>
+      </section>
+
+      <section id="contacto" aria-labelledby="h-k">
+        <h2 id="h-k">{words.contact}</h2>
+        {!email && !github && !linkedin && <p>{t.noContact}</p>}
+        <p class="links">
+          {email && <a href={`mailto:${email}?subject=${encodeURIComponent(t.mailSubject)}`}>{email}</a>}
+          {github && <a href={github}>{github.replace('https://', '')}</a>}
+          {linkedin && <a href={linkedin}>{linkedin.replace('https://', '')}</a>}
+        </p>
+      </section>
+    </main>
+  </div>
+</Base>

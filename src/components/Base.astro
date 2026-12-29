@@ -1,0 +1,34 @@
+---
+import '@fontsource-variable/inter/wght.css';
+import '@fontsource-variable/space-grotesk/wght.css';
+import type { Lang } from '../content/types';
+import { withBase } from '../lib/paths';
+interface Props { lang: Lang; title: string; description: string; alternates?: Partial<Record<Lang, string>>; path?: string }
+const { lang, title, description, alternates = {}, path = '' } = Astro.props;
+const abs = (p: string) => (Astro.site ? new URL(withBase(p), Astro.site).href : null);
+const canonical = abs(path);
+const image = abs('assets/social.png');
+---
+<!doctype html>
+<html lang={lang} data-theme="dark">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <meta name="theme-color" content="#101323" />
+    <meta name="generator" content={Astro.generator} />
+    <link rel="icon" type="image/svg+xml" href={withBase('favicon.svg')} />
+    {canonical && <link rel="canonical" href={canonical} />}
+    {canonical && Object.entries(alternates).map(([l, p]) => <link rel="alternate" hreflang={l} href={abs(p!)!} />)}
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:locale" content={lang === 'es' ? 'es_MX' : 'en_US'} />
+    {canonical && <meta property="og:url" content={canonical} />}
+    {image && <meta property="og:image" content={image} />}
+    {image && <meta name="twitter:card" content="summary_large_image" />}
+    <slot name="head" />
+  </head>
+  <body><slot /></body>
+</html>

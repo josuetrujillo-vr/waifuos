@@ -1,0 +1,12 @@
+---
+import '../styles/quick.css';
+import Base from '../components/Base.astro';
+import { quickHref, withBase } from '../lib/paths';
+---
+<Base lang="es" title="Página no encontrada" description="Esta página no existe.">
+  <div class="page"><main>
+    <h1>Esta página no existe</h1>
+    <p>Puede que el enlace haya cambiado. <span lang="en">This page doesn’t exist.</span></p>
+    <p class="links"><a href={withBase('')}>Ir al inicio</a><a href={quickHref('es')}>Vista rápida</a><a href={quickHref('en')} lang="en">Quick view</a></p>
+  </main></div>
+</Base>

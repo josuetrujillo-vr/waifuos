@@ -1,0 +1,28 @@
+---
+import '../../styles/quick.css';
+import Base from '../Base.astro';
+import { ResumeDoc } from '../ResumeDoc';
+import { profile } from '../../content/profile';
+import type { Lang } from '../../content/types';
+import { ui } from '../../content/ui';
+import { cvHref, quickHref } from '../../lib/paths';
+interface Props { lang: Lang }
+const { lang } = Astro.props;
+const other: Lang = lang === 'es' ? 'en' : 'es';
+---
+<Base lang={lang} title={`${ui[lang].cv} | ${profile.name}`} description={profile.headline[lang]} path={lang === 'es' ? 'cv/' : 'en/resume/'} alternates={{ es: 'cv/', en: 'en/resume/' }}>
+  <div class="page cv-page">
+    <header class="top no-print">
+      <a href={quickHref(lang)}>{ui[lang].quickView}</a>
+      <a href={cvHref(other)} lang={other} hreflang={other}>{other === 'en' ? 'English' : 'Español'}</a>
+      <button type="button" id="print" hidden>{ui[lang].printSave}</button>
+    </header>
+    <main><ResumeDoc lang={lang} /></main>
+  </div>
+  <script>
+    const b = document.getElementById('print') as HTMLButtonElement;
+    b.hidden = false;
+    b.addEventListener('click', () => window.print());
+    if (location.hash === '#print') window.addEventListener('load', () => void document.fonts.ready.then(() => window.print()));
+  </script>
+</Base>

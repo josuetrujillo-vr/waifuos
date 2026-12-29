@@ -1,0 +1,29 @@
+---
+import '@fontsource-variable/jetbrains-mono/wght.css';
+import '../styles/global.css';
+import '../styles/stage.css';
+import '../styles/desktop.css';
+import '../styles/apps.css';
+import Base from '../components/Base.astro';
+import Portfolio from '../components/stage/Portfolio';
+import { profile } from '../content/profile';
+import { quickHref, withBase } from '../lib/paths';
+---
+<Base lang="es" title={`${profile.name} | ${profile.headline.es}`} description={profile.bio.es}>
+  <Fragment slot="head">
+    <link rel="preload" as="image" href={withBase('assets/poster/habitacion.webp')} media="(min-aspect-ratio: 4/5)" />
+    {/* Un toque antes de que React esté listo se guarda y se repite al hidratar. */}
+    <script is:inline>
+      addEventListener('click', function (e) {
+        if (document.documentElement.dataset.js) return;
+        var b = e.target.closest && e.target.closest('[data-early]');
+        if (b) window.earlyTap = b.dataset.early;
+      }, true);
+    </script>
+    <noscript><style>.stage .hero button, .stage .sitebar button, .stage .sitebar a[href^='#'] { display: none; }</style></noscript>
+  </Fragment>
+  <Portfolio client:load />
+  <noscript>
+    <p class="noscript">La habitación y el escritorio necesitan JavaScript. <a href={quickHref('es')}>Abrir la vista rápida</a> · <a href={quickHref('en')} lang="en">Open the quick view</a></p>
+  </noscript>
+</Base>

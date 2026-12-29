@@ -1,3 +1,4 @@
+import type { Page } from '@playwright/test';
 import { expect, explore, icon, phase, settings, T, test, win } from './helpers';
 
 test('la primera pantalla no descarga el motor 3D', async ({ page }) => {
@@ -267,4 +268,114 @@ test('los ajustes de la habitación siguen abiertos al cambiarlos, también tras
   await page.locator('.tray-room').click();
   await phase(page, 'room');
   await change('es');
+});
+
+/** Dos dedos sobre el lienzo, que se separan o se juntan alrededor de un punto. */
+async function pinch(page: Page, x: number, y: number, from: number, to: number) {
+  const cdp = await page.context().newCDPSession(page);
+  const at = (d: number) => [{ x: x - d, y, id: 0 }, { x: x + d, y, id: 1 }];
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: at(from).slice(0, 1) });
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: at(from) });
+  for (let i = 1; i <= 8; i++) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: at(from + ((to - from) * i) / 8) });
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await page.waitForTimeout(700);
+}
+
+test.describe('en el teléfono', () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+
+  for (const height of [844, 664])
+    test(`el gato se ve y se acaricia con el dedo (alto ${height})`, async ({ page }) => {
+      await page.setViewportSize({ width: 390, height });
+      await settings(page, {});
+      await explore(page);
+      await page.waitForTimeout(500);
+      await page.locator('#objects-button').tap();
+      await page.locator('#obj-cat').focus();
+      const label = page.locator('#room-label');
+      await expect(label).toContainText('Gato');
+      await expect(label).toBeVisible();
+      const b = (await label.boundingBox())!;
+      await page.locator('#objects-button').tap();
+      await page.touchscreen.tap(b.x + b.width / 2, b.y + b.height + 26);
+      await expect(page.getByText(T.catPurr)).toBeVisible();
+      await phase(page, 'room');
+    });
+
+  test('pellizcar acerca, tocar sigue acertando y restablecer vuelve', async ({ page }) => {
+    await settings(page, {});
+    await explore(page);
+    await page.waitForTimeout(500);
+    const less = page.getByRole('button', { name: T.zoomOut, exact: true });
+    const more = page.getByRole('button', { name: T.zoomIn, exact: true });
+    await expect(less).toHaveAttribute('aria-disabled', 'true');
+    await pinch(page, 115, 575, 30, 85);
+    await expect(less).toHaveAttribute('aria-disabled', 'false');
+    await phase(page, 'room');
+    expect(await page.evaluate(() => window.visualViewport!.scale)).toBe(1);
+    // Con el gato ampliado, un toque a 70 px del centro aún cae sobre él.
+    await page.touchscreen.tap(185, 585);
+    await expect(page.getByText(T.catPurr)).toBeVisible();
+    await pinch(page, 195, 400, 30, 180);
+    await expect(more).toHaveAttribute('aria-disabled', 'true');
+    await pinch(page, 195, 400, 180, 20);
+    await expect(less).toHaveAttribute('aria-disabled', 'true');
+    await more.tap();
+    await expect(less).toHaveAttribute('aria-disabled', 'false');
+    await page.getByRole('button', { name: T.resetView }).tap();
+    await expect(less).toHaveAttribute('aria-disabled', 'true');
+  });
+
+  test('levantar un dedo o cancelar el gesto no activa nada ni bloquea el siguiente', async ({ page }) => {
+    await settings(page, {});
+    await explore(page);
+    await page.waitForTimeout(500);
+    const less = page.getByRole('button', { name: T.zoomOut, exact: true });
+    const cdp = await page.context().newCDPSession(page);
+    const send = (type: 'touchStart' | 'touchMove' | 'touchEnd' | 'touchCancel', ...p: number[][]) =>
+      cdp.send('Input.dispatchTouchEvent', { type, touchPoints: p.map(([x, y, id]) => ({ x: x!, y: y!, id: id! })) });
+    // Los dos dedos están sobre el gato: soltarlos no debe contar como un toque.
+    await send('touchStart', [95, 575, 0]);
+    await send('touchStart', [95, 575, 0], [135, 575, 1]);
+    await send('touchMove', [80, 575, 0], [150, 575, 1]);
+    await send('touchEnd', [80, 575, 0]);
+    await send('touchMove', [110, 560, 0]);
+    await send('touchEnd');
+    await expect(less).toHaveAttribute('aria-disabled', 'false');
+    await page.waitForTimeout(400);
+    await expect(page.locator('.toast')).toHaveCount(0);
+    await phase(page, 'room');
+    await page.getByRole('button', { name: T.resetView }).tap();
+    await send('touchStart', [115, 575, 0]);
+    await send('touchCancel');
+    await page.waitForTimeout(700);
+    await expect(page.locator('.toast')).toHaveCount(0);
+    await pinch(page, 115, 575, 30, 85);
+    await expect(less).toHaveAttribute('aria-disabled', 'false');
+    await page.touchscreen.tap(115, 575);
+    await expect(page.getByText(T.catPurr)).toBeVisible();
+  });
+});
+
+test('la rueda y los botones acercan, y se puede entrar al monitor con zoom', async ({ page }) => {
+  await settings(page, {});
+  await explore(page);
+  await page.waitForTimeout(400);
+  const less = page.getByRole('button', { name: T.zoomOut, exact: true });
+  await page.mouse.move(265, 740);
+  await page.mouse.wheel(0, -400);
+  await expect(less).toHaveAttribute('aria-disabled', 'false');
+  await page.mouse.wheel(0, 900);
+  await page.mouse.wheel(0, 900);
+  await page.mouse.wheel(0, 900);
+  await expect(less).toHaveAttribute('aria-disabled', 'true');
+  for (let i = 0; i < 3; i++) await page.getByRole('button', { name: T.zoomIn, exact: true }).click();
+  await expect(page.getByRole('button', { name: T.zoomIn, exact: true })).toHaveAttribute('aria-disabled', 'true');
+  await page.locator('#objects-button').click();
+  await page.locator('#obj-monitor').click();
+  await phase(page, 'desktop');
+  await page.getByRole('button', { name: T.backToRoom }).click();
+  await phase(page, 'room');
+  await less.click();
+  await expect(page.getByRole('button', { name: T.zoomIn, exact: true })).toHaveAttribute('aria-disabled', 'false');
 });

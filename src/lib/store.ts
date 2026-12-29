@@ -5,6 +5,7 @@ import type { ObjectId } from '../content/room';
 import { homeRoute, type Route } from './route';
 import { defaultSettings, loadSettings, saveSettings, type Settings } from './settings';
 import { initialStage, stageReducer, type StageEvent, type StageState } from './stage';
+import type { ZoomEdge } from './zoom';
 import * as wm from './wm';
 
 /* Ajustes ---------------------------------------------------------------- */
@@ -52,6 +53,11 @@ interface StageStore extends StageState {
   activate: (id: ObjectId | null) => void;
   resetTick: number;
   resetView: () => void;
+  /** Botones de zoom: la escena aplica cada paso y avisa si llegó a un extremo. */
+  zoomCmd: { dir: 1 | -1; tick: number };
+  zoomBy: (dir: 1 | -1) => void;
+  zoomEdge: ZoomEdge;
+  setZoomEdge: (e: ZoomEdge) => void;
 }
 export const useStage = create<StageStore>((set) => ({
   ...initialStage,
@@ -63,6 +69,10 @@ export const useStage = create<StageStore>((set) => ({
   activate: (active) => set({ active, activeAt: performance.now() }),
   resetTick: 0,
   resetView: () => set((s) => ({ resetTick: s.resetTick + 1 })),
+  zoomCmd: { dir: 1, tick: 0 },
+  zoomBy: (dir) => set((s) => ({ zoomCmd: { dir, tick: s.zoomCmd.tick + 1 } })),
+  zoomEdge: 'min',
+  setZoomEdge: (zoomEdge) => set((s) => (s.zoomEdge === zoomEdge ? s : { zoomEdge })),
 }));
 
 /* Ventanas ----------------------------------------------------------------- */

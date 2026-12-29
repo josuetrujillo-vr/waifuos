@@ -7,7 +7,7 @@
 .layer-poster[data-on='true'] { opacity: 1; visibility: visible; transition: none; }
 .stage[data-reduced] .layer-poster { transition: none; }
 .layer-poster::after { content: ''; position: absolute; inset: 0; background: linear-gradient(78deg, rgb(16 19 35 / 0.93) 4%, rgb(16 19 35 / 0.66) 30%, transparent 58%), linear-gradient(0deg, rgb(16 19 35 / 0.7), transparent 34%); }
-.poster-img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.poster-img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 100%; display: block; }
 .layer-poster picture { display: block; height: 100%; }
 
 .front-ui { display: flex; flex-direction: column; pointer-events: none; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
@@ -41,6 +41,13 @@
 .room-label b { display: block; font: 600 0.98rem/1.25 var(--display); }
 .room-label span { font-size: 0.86rem; color: #c1c6dd; }
 .room-tools { position: absolute; left: 24px; bottom: 24px; display: flex; gap: 8px; flex-wrap: wrap; }
+.room-zoom { position: absolute; right: 24px; top: 4px; display: grid; }
+.room-zoom .btn { width: 46px; min-height: 46px; padding: 0; }
+.room-zoom .btn:first-child { border-radius: 10px 10px 0 0; border-bottom-width: 0; }
+.room-zoom .btn:last-child { border-radius: 0 0 10px 10px; }
+.room-zoom .btn:active { transform: none; }
+.room-zoom .btn[aria-disabled='true'] { cursor: default; color: rgb(246 243 255 / 0.42); }
+.room-zoom .btn[aria-disabled='true']:hover { background: #1b2036; }
 .room-ui .settings { position: absolute; left: 24px; bottom: 84px; z-index: 5; }
 .objects-panel { position: absolute; left: 24px; bottom: 84px; width: 290px; max-height: calc(100% - 100px); overflow: auto; border-radius: 12px; background: #1b2036; border: 1px solid rgb(246 243 255 / 0.16); padding: 6px; }
 .objects button { display: block; width: 100%; min-height: 44px; padding: 7px 12px; border-radius: 8px; }
@@ -80,6 +87,8 @@
   .hero .btn-l { flex: 1 1 130px; min-height: 48px; padding: 8px 12px; }
   .hero .btn-l:first-child { flex-basis: 100%; }
   .stage[data-phase='loadingRoom'] .hero { bottom: 200px; }
+  .room-zoom { right: 10px; top: 0; }
+  .poster-img { object-position: 50% 50%; }
   .room-tools { left: 10px; right: 10px; bottom: 10px; }
   .objects-panel, .room-ui .settings { left: 0; right: 0; bottom: 66px; width: auto; max-height: 52%; border-radius: 14px 14px 0 0; }
   .objects-panel { z-index: 3; }
@@ -87,3 +96,20 @@
 }
 @media (max-width: 380px) { .sitebar nav > * { padding: 4px 7px; font-size: 0.87rem; } .hero-bio { display: none; } }
 @media (max-height: 520px) and (min-width: 760px) { .hero { bottom: 16px; } .hero-bio { display: none; } .hero h1 { font-size: 2.4rem; } }
+/* Mismo ancho que useMobile: sin texto, los botones caben en una fila. */
+@media (max-width: 759px) {
+  .room-tools { flex-wrap: nowrap; }
+  .room-tools .btn[aria-label] { width: 46px; padding: 0; }
+}
+/* Teléfono acostado: los controles van a la derecha y dejan ver al gato. */
+@media (max-height: 520px) and (min-aspect-ratio: 4/5) {
+  .room-tools { left: auto; right: 24px; bottom: 14px; }
+  .room-tools .btn[aria-label] { width: 46px; padding: 0; }
+  .room-ui .settings, .objects-panel { bottom: 68px; max-height: calc(100% - 72px); border-radius: 12px; }
+  .room-ui .settings { left: auto; right: 82px; width: min(360px, calc(100% - 106px)); }
+  .objects-panel { left: 24px; right: auto; width: 290px; }
+  .ask, .nami-menu { left: auto; right: 82px; bottom: 68px; }
+  .nami-menu { width: 340px; grid-template-columns: 1fr 1fr; }
+  .nami-menu p { grid-column: 1 / -1; }
+  .ask { max-width: 350px; padding: 12px 16px; gap: 8px; }
+}

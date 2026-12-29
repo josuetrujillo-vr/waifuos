@@ -1,3 +1,4 @@
+import type { Page } from '@playwright/test';
 import { APP_IDS } from '../../src/lib/wm';
 import { expect, explore, noOverflow, phase, settings, T, test, win } from './helpers';
 
@@ -69,3 +70,48 @@ test('zoom al 200 %', async ({ page }) => {
   await expect(win(page, 'contact')).toBeVisible();
   await noOverflow(page);
 });
+
+const phones = [[320, 568], [360, 640], [390, 844], [768, 1024], [568, 320], [667, 375], [736, 414], [844, 390], [932, 430]] as const;
+/** Botones de la habitación tapados por otro elemento o con el texto fuera de su borde. */
+const broken = (page: Page, within: string) =>
+  page.evaluate((within) =>
+    [...document.querySelectorAll<HTMLElement>(within)]
+      .filter((e) => {
+        const b = e.getBoundingClientRect();
+        const top = document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2);
+        return !e.contains(top) || e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 1;
+      })
+      .map((e) => e.getAttribute('aria-label') || e.textContent), within);
+const controls = '.room-tools button, .room-zoom button, .sitebar nav > *';
+
+for (const [width, height] of phones)
+  test(`${width}×${height}: los controles de la habitación no se tapan`, async ({ page }) => {
+    await settings(page, { visited: false });
+    await page.setViewportSize({ width, height });
+    await explore(page);
+    expect(await broken(page, `${controls}, .ask button`), 'pregunta inicial').toEqual([]);
+    const [ask, tools, zoom] = await Promise.all(['.ask', '.room-tools', '.room-zoom'].map((s) => page.locator(s).boundingBox()));
+    const apart = (a: typeof ask, b: typeof ask) => a!.x + a!.width <= b!.x || b!.x + b!.width <= a!.x || a!.y + a!.height <= b!.y || b!.y + b!.height <= a!.y;
+    expect(apart(ask!, tools!)).toBe(true);
+    expect(apart(ask!, zoom!)).toBe(true);
+    expect(apart(tools!, zoom!)).toBe(true);
+    expect(tools!.height).toBeLessThan(60);
+
+    await page.getByRole('button', { name: T.gotIt }).click();
+    await page.locator('#objects-button').click();
+    await expect(page.locator('#objects-panel')).toBeVisible();
+    expect(await broken(page, controls), 'lista abierta').toEqual([]);
+    await page.locator('#objects-button').click();
+    await expect(page.locator('#objects-panel')).toHaveCount(0);
+
+    await page.locator('#room-settings').click();
+    await expect(page.locator('.room-ui .settings')).toBeVisible();
+    expect(await broken(page, controls), 'ajustes abiertos').toEqual([]);
+    await page.locator('#room-settings').click();
+    await expect(page.locator('.room-ui .settings')).toHaveCount(0);
+
+    await page.locator('#objects-button').click();
+    await page.locator('#obj-nami').click();
+    await expect(page.locator('.nami-menu')).toBeVisible();
+    expect(await broken(page, '.nami-menu button, .sitebar nav > *'), 'menú de Nami').toEqual([]);
+  });

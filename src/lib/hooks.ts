@@ -14,6 +14,9 @@ export function useMedia(query: string): boolean {
 }
 export const MOBILE = '(max-width: 759px)';
 export const useMobile = () => useMedia(MOBILE);
+export const useTouch = () => useMedia('(pointer: coarse)');
+/** Teléfono acostado: hay ancho, pero falta alto. */
+export const useShort = () => useMedia('(max-height: 520px) and (min-aspect-ratio: 4/5)');
 
 export function useReducedMotion(): boolean {
   const system = useMedia('(prefers-reduced-motion: reduce)');
